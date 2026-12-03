@@ -1,6 +1,6 @@
 {
   "name": "x-media-downloader",
-  "version": "3.4.0",
+  "version": "3.4.4",
   "description": "X (Twitter) 媒体下载器 - 单页应用，可部署到 Netlify/Cloudflare Pages",
   "main": "index.html",
   "scripts": {
@@ -9,7 +9,10 @@
     "test": "npm test --prefix tests",
     "test:watch": "npm run test:watch --prefix tests",
     "test:e2e": "npm test --prefix tests/e2e",
-    "deploy": "netlify deploy --prod"
+    "deploy": "netlify deploy --prod",
+    "version:sync": "node sync-version.mjs",
+    "version:check": "node sync-version.mjs --check",
+    "version": "node sync-version.mjs && git add index.html sw.js README.md"
   },
   "author": "Geek0ne",
   "license": "MIT",

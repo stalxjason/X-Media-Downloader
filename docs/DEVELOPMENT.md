@@ -131,8 +131,8 @@ Cookie + 用户名
    存 `state` → `renderXxx()`。
 4. **UI**：加按钮 / Tab / 空态，错误走 `classifyApiError` + `isHashBroken` 引导。
 5. **测试**：单测（lib 层）+ E2E（mock 响应跑全流程）。
-6. **文档**：README 需求清单勾选、API.md 接口表、版本号四处同步
-   （package.json / index.html 页脚 / sw.js CACHE_VERSION / README 徽章）。
+6. **文档与版本**：README 需求清单勾选、API.md 接口表；版本号以 package.json 为唯一来源自动同步
+   执行 `npm version patch/minor/major` 自动更新 index.html、sw.js 与 README；`npm run version:check` 校验。
 
 ## 约定与红线
 
