@@ -1865,7 +1865,7 @@ const DEFAULT_QUERIES = {
   TweetDetail: 'wjV7NuWEsHgTBFfW3zYKzQ',
 };
 
-const QUERY_KEYS = Object.keys(DEFAULT_QUERIES);
+const QUERY_KEYS = ['UserByScreenName', 'UserMedia', 'Bookmarks', 'Following'];
 const HASH_INPUT_IDS = {
   UserByScreenName: 'hashUserInput',
   UserMedia: 'hashMediaInput',
@@ -2091,7 +2091,16 @@ function gqlRequest(label, queryName, { variables, features, fieldToggles }, { s
 
     const data = await resp.json().catch(() => null);
     Mon.recordRequest(label, performance.now() - started, resp.ok);
-    if (!resp.ok) throw classifyApiError(label, resp.status, data);
+    if (!resp.ok) {
+      if (data?.error) throw new Error(String(data.error));
+      throw classifyApiError(label, resp.status, data);
+    }
+    if (data === null) {
+      throw new Error(
+        `接口未返回 JSON（${label} ${resp.status}）。` +
+        '如果部署在 Cloudflare Pages，请确认 functions 目录已一起部署，且 /xapi/* 没有回退到 index.html。'
+      );
+    }
     if (Array.isArray(data?.errors) && data.errors.length) {
       throw classifyApiError(label, resp.status, data);
     }

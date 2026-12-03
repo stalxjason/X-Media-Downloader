@@ -56,7 +56,7 @@ X 更换前端与 GraphQL 返回结构后，上游 v3.3 直接使用会依次遇
 
 ## 三、快速开始
 
-> ⚠️ 本 fork 的 `index.html` 把 `API_BASE` 指向了同源路径 `/xapi/graphql`，**必须有一个反代**（本地 `server.js` 或 Netlify Function）才能工作。
+> ⚠️ 本 fork 的 `index.html` 把 `API_BASE` 指向了同源路径 `/xapi/graphql`，**必须有一个反代**（本地 `server.js`、Netlify Function 或 Cloudflare Pages Function）才能工作。
 > 纯静态托管（没配反代）会把 `/xapi/*` 回落到 index.html，前端拿到的是 HTML，表现为「拿不到用户 / Cookie 无效 / 已无更多书签」这类误报。
 
 ### 方式 A：本地反代（推荐，国内网络）
@@ -96,14 +96,28 @@ XMD_PROXY_HOST=127.0.0.1 XMD_PROXY_PORT=7890 node server.js
 
 | 地址 | 期望 |
 |---|---|
-| `/xapi/graphql/x/y` | 返回 JSON（如 `{"message":"Query not found"}`）—— **不是 HTML** |
+| `/xapi/graphql/x/y` | 返回 JSON——**不是 HTML**；Cloudflare 未带 Cookie 自检时会返回 `400 MISSING_COOKIE` |
 | `/m/media/xxx.jpg` | 返回 404（来自 twimg）—— 说明边缘代理生效 |
 
 如果 `/xapi/...` 返回的是一整页 HTML，说明 rewrite 被 SPA fallback 抢先了，检查 `_redirects` 里反代规则是否排在 `/*` 之前。
 
-### 方式 C：其它静态平台
+### 方式 C：Cloudflare Pages（自带 Functions 反代）
 
-Vercel / Cloudflare Pages 需要自行实现等价的 `/xapi` 反代与 `/m`、`/v` 代理，否则同样会失败（仓库里的 `vercel.json` 目前没有对应规则）。
+仓库已包含 Cloudflare Pages Functions：
+
+| 路径 | 处理 |
+|---|---|
+| `/xapi/*` | `functions/xapi/[[path]].js` 转发到 `api.x.com`，注入 Cookie 与 `x-csrf-token` |
+| `/m/*` | `functions/m/[[path]].js` 流式转发图片 |
+| `/v/*` | `functions/v/[[path]].js` 流式转发视频，支持 Range |
+
+在 Cloudflare Pages 导入整个仓库，构建命令留空，构建输出目录设为项目根目录 `/`。**不要只上传 `index.html`**，必须让 `functions/` 和 `_routes.json` 一起部署。Functions 会先于静态 SPA fallback 处理这三个前缀。
+
+部署后用浏览器打开 `/xapi/graphql/x/y`：返回 `MISSING_COOKIE` JSON 即说明 Function 已生效；若仍返回 HTML，说明部署未包含 Functions。然后在页面填写完整的 `auth_token=…; ct0=…` 并重新抓取。若旧版本已经打开过，请强制刷新一次，让新版 Service Worker 清理此前缓存的 API/HTML 响应。
+
+### 方式 D：其它静态平台
+
+Vercel 等纯静态平台仍需要自行实现等价的 `/xapi`、`/m`、`/v` 反代（仓库里的 `vercel.json` 目前没有对应规则）。
 
 ## 四、使用
 

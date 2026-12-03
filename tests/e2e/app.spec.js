@@ -119,7 +119,7 @@ const followingTimeline = (users) => ({
 async function installGraphqlMocks(page) {
   // UserMedia：两页，验证分页循环真的翻页了
   let mediaCalls = 0;
-  await page.route('**/api.x.com/graphql/**/UserMedia?*', async (route) => {
+  await page.route('**/xapi/graphql/**/UserMedia?*', async (route) => {
     mediaCalls++;
     if (mediaCalls === 1) {
       await route.fulfill({ json: mediaTimeline(
@@ -131,16 +131,16 @@ async function installGraphqlMocks(page) {
     }
   });
 
-  await page.route('**/api.x.com/graphql/**/UserByScreenName?*', (route) =>
+  await page.route('**/xapi/graphql/**/UserByScreenName?*', (route) =>
     route.fulfill({ json: userInfo('111', 'testuser') }));
 
-  await page.route('**/api.x.com/graphql/**/Bookmarks?*', (route) =>
+  await page.route('**/xapi/graphql/**/Bookmarks?*', (route) =>
     route.fulfill({ json: bookmarksTimeline([
       photoTweet('201', 'bookmarked tweet 1'),
       photoTweet('202', 'bookmarked tweet 2'),
     ]) }));
 
-  await page.route('**/api.x.com/graphql/**/Following?*', (route) =>
+  await page.route('**/xapi/graphql/**/Following?*', (route) =>
     route.fulfill({ json: followingTimeline([
       followingUser('301', 'alice', 'Alice A', '第一关注'),
       followingUser('302', 'bob', 'Bob B', '第二关注'),
