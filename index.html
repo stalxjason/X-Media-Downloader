@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>X Media Downloader · 推特媒体下载器 v3.5.0</title>
+<title>X Media Downloader · 推特媒体下载器 v3.5.1</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232563eb' d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'/%3E%3C/svg%3E">
 
 <!-- 页面初始主题检测（默认跟随系统偏好，避免闪烁） -->
@@ -777,7 +777,7 @@ kbd {
         </svg>
       </div>
       <span class="brand-title">X Media Downloader</span>
-      <span class="brand-version">v3.5.0</span>
+      <span class="brand-version">v3.5.1</span>
     </div>
     <div class="header-actions">
       <button id="cookieToggleBtn" class="btn-icon" title="点击展开/收起凭证配置" type="button">
@@ -984,7 +984,7 @@ kbd {
   </div>
 
   <footer class="footer">
-    <p>X Media Downloader · v3.5.0</p>
+    <p>X Media Downloader · v3.5.1</p>
   </footer>
 </div>
 
@@ -2703,28 +2703,16 @@ async function runSingleFetch() {
 // =============================================================================
 // 评论抓取
 // =============================================================================
-async function fetchComments(tweetId) {
+async function fetchComments(tweetId, cursor = null) {
   const variables = {
     focalTweetId: tweetId,
     withCommunity: true,
     includePromotedContent: false,
     withVoice: true,
   };
-  const features = {
-    responsive_web_graphql_exclude_directive_enabled: true,
-    verified_phone_label_enabled: false,
-    creator_subscriptions_tweet_preview_api_enabled: true,
-    responsive_web_graphql_timeline_navigation_enabled: true,
-    responsive_web_graphql_skip_user_profile_image_extensions_enabled: false,
-    tweet_awards_web_tipping_enabled: false,
-    freedom_of_speech_not_reach_fetch_enabled: true,
-    standardized_nudges_misinfo: true,
-    tweet_with_visibility_results_prefer_gql_limited_actions_policy_enabled: true,
-    rweb_video_timestamps_enabled: true,
-    longform_notetweets_rich_text_read_enabled: true,
-    longform_notetweets_inline_media_enabled: true,
-    responsive_web_enhance_cards_enabled: false,
-  };
+  if (cursor) variables.cursor = cursor;
+  // 复用其他时间线接口已验证可用的 features；X 若缺少必需 flag 会返回 422
+  const features = { ...GQL_FEATURES_BASE };
   const url = `${API_BASE}/${QUERIES.TweetDetail}/TweetDetail?variables=${encodeURIComponent(JSON.stringify(variables))}&features=${encodeURIComponent(JSON.stringify(features))}`;
   const started = performance.now();
   let resp;
@@ -2742,7 +2730,11 @@ async function fetchComments(tweetId) {
   } finally {
     Mon.recordRequest('TweetDetail', performance.now() - started, !!resp && resp.ok);
   }
-  if (!resp.ok) throw new Error(`TweetDetail ${resp.status}`);
+  if (!resp.ok) {
+    let detail = '';
+    try { detail = (await resp.text()).replace(/\s+/g, ' ').slice(0, 300); } catch (e) {}
+    throw new Error(`TweetDetail ${resp.status}${detail ? ' · ' + detail : ''}`);
+  }
   return await resp.json();
 }
 
@@ -2753,6 +2745,24 @@ function extractComments(timeline) {
     if (inst.type === 'TimelineAddEntries') {
       for (const entry of inst.entries || []) {
         const content = entry.content;
+        if (content?.entryType === 'TimelineTimelineModule') {
+          for (const mi of content.items || []) {
+            const tweet = mi?.item?.itemContent?.tweet_results?.result;
+            if (!tweet) continue;
+            const legacy = tweet.legacy || {};
+            const user = tweet.core?.user_results?.result?.legacy;
+            comments.push({
+              id: legacy.id_str,
+              author: user?.screen_name || 'unknown',
+              authorName: user?.name || '',
+              text: (legacy.full_text || '').replace(/https:\/\/t\.co\/\w+/g, '').trim(),
+              likes: legacy.favorite_count || 0,
+              retweets: legacy.retweet_count || 0,
+              createdAt: legacy.created_at,
+              timestamp: new Date(legacy.created_at || 0).getTime(),
+            });
+          }
+        }
         if (content?.entryType === 'TimelineTimelineItem') {
           const tweet = content.itemContent?.tweet_results?.result;
           if (!tweet) continue;
@@ -2778,11 +2788,14 @@ function extractComments(timeline) {
 async function fetchAllComments(tweetId, max = 100) {
   state.comments = [];
   const all = [];
+  const seenIds = new Set();
   let cursor = null;
   let count = 0;
   while (count < max) {
     const resp = await fetchComments(tweetId, cursor);
-    const comments = extractComments(resp);
+    const comments = extractComments(resp)
+      .filter(c => c.id && String(c.id) !== String(tweetId) && !seenIds.has(c.id));
+    for (const c of comments) seenIds.add(c.id);
     all.push(...comments);
     count += comments.length;
     // 获取下一批

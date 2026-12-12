@@ -265,6 +265,7 @@ const server = http.createServer((req, res) => {
         }
 
         log('XAPI', op, meta.status, ms + 'ms', 'cookie=' + (hasCookie ? 'yes' : 'no'), 'ct0=' + (hasCt0 ? 'yes' : 'no'), 'len=' + text.length);
+        if (meta.status >= 400) log('XAPI', op, 'BODY', text.replace(/\s+/g, ' ').slice(0, 400));
         res.writeHead(meta.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
         res.end(text);
       });
