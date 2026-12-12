@@ -2,7 +2,7 @@
 
 > 上游项目：[**Geek0ne/X-Media-Downloader**](https://github.com/Geek0ne/X-Media-Downloader)
 > 功能说明、截图、部署到 Netlify / Cloudflare Pages 等文档请直接看上游 README，本仓库不再重复。
-> **Fork 版本：v3.5.6**
+> **Fork 版本：v3.5.5**（上游 v3.3 + 接口适配修复）
 
 本 fork 只做两件事：把 X 在 2025-11 更换的新接口适配好，让工具重新可用；补一个可选的本地反向代理，解决浏览器与网络层面的限制。
 
@@ -30,7 +30,7 @@ X 更换前端与 GraphQL 返回结构后，上游 v3.3 直接使用会依次遇
 3. **新增两种指令解析**：`TimelineTimelineModule`（首屏 18 格网格）、`TimelineAddToModule`（翻页追加的 15 格）
 4. **解包 `TweetWithVisibilityResults`**：受限推文的真实数据在 `.tweet` 下，不解包会被增量模式误判为旧推文并提前停止
 5. **用户字段回退**：`legacy.*` 缺失时回退到 `core.*`（name / screen_name / id）
-6. **评论接口路径兼容**：支持 `threaded_conversation_with_injections_v2`、`tweet_result.tweetResult`、`tweet_result.result`
+6. **评论接口路径容错**：兼容 `tweet_result.tweetResult` 与 `tweet_result.result`
 
 ### 抓取与下载
 
@@ -136,18 +136,9 @@ X 会不定期轮换 hash，表现为 `{"message":"Query not found"}`。
 
 ## 六、已知限制
 
-- 评论抓取与关注列表依赖 X 私有接口，接口变更时需同步调整解析
+- 评论抓取（TweetDetail）与关注列表只做了路径容错，未跑完整流程验证
 - 打包超大文件仍受浏览器内存限制，建议分批下载
 - 仅供个人备份使用，请遵守 X 的服务条款与内容版权
-
-## 更新记录
-
-- v3.5.0 界面重设计，多端适配
-- v3.5.1 评论抓取改用公共 features
-- v3.5.2 评论抓取补齐 withBirdwatchNotes 变量
-- v3.5.3 解包 TweetWithVisibilityResults
-- v3.5.4 评论抓取支持 threaded_conversation_with_injections_v2
-- v3.5.5 媒体框常驻一级页面
 
 ## License
 
