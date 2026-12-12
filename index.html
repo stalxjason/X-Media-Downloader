@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>X Media Downloader · 推特媒体下载器 v3.5.2</title>
+<title>X Media Downloader · 推特媒体下载器 v3.5.3</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232563eb' d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'/%3E%3C/svg%3E">
 
 <!-- 页面初始主题检测（默认跟随系统偏好，避免闪烁） -->
@@ -777,7 +777,7 @@ kbd {
         </svg>
       </div>
       <span class="brand-title">X Media Downloader</span>
-      <span class="brand-version">v3.5.2</span>
+      <span class="brand-version">v3.5.3</span>
     </div>
     <div class="header-actions">
       <button id="cookieToggleBtn" class="btn-icon" title="点击展开/收起凭证配置" type="button">
@@ -984,7 +984,7 @@ kbd {
   </div>
 
   <footer class="footer">
-    <p>X Media Downloader · v3.5.2</p>
+    <p>X Media Downloader · v3.5.3</p>
   </footer>
 </div>
 
@@ -2749,12 +2749,13 @@ function extractComments(timeline) {
         const content = entry.content;
         if (content?.entryType === 'TimelineTimelineModule') {
           for (const mi of content.items || []) {
-            const tweet = mi?.item?.itemContent?.tweet_results?.result;
+            const rawT = mi?.item?.itemContent?.tweet_results?.result;
+            const tweet = (rawT && rawT.__typename === 'TweetWithVisibilityResults' && rawT.tweet) ? rawT.tweet : rawT;
             if (!tweet) continue;
             const legacy = tweet.legacy || {};
             const user = tweet.core?.user_results?.result?.legacy;
             comments.push({
-              id: legacy.id_str,
+              id: legacy.id_str || (tweet.rest_id != null ? String(tweet.rest_id) : undefined),
               author: user?.screen_name || 'unknown',
               authorName: user?.name || '',
               text: (legacy.full_text || '').replace(/https:\/\/t\.co\/\w+/g, '').trim(),
@@ -2766,12 +2767,13 @@ function extractComments(timeline) {
           }
         }
         if (content?.entryType === 'TimelineTimelineItem') {
-          const tweet = content.itemContent?.tweet_results?.result;
+          const rawT2 = content.itemContent?.tweet_results?.result;
+          const tweet = (rawT2 && rawT2.__typename === 'TweetWithVisibilityResults' && rawT2.tweet) ? rawT2.tweet : rawT2;
           if (!tweet) continue;
           const legacy = tweet.legacy || {};
           const user = tweet.core?.user_results?.result?.legacy;
           comments.push({
-            id: legacy.id_str,
+            id: legacy.id_str || (tweet.rest_id != null ? String(tweet.rest_id) : undefined),
             author: user?.screen_name || 'unknown',
             authorName: user?.name || '',
             text: (legacy.full_text || '').replace(/https:\/\/t\.co\/\w+/g, '').trim(),
@@ -2795,9 +2797,12 @@ async function fetchAllComments(tweetId, max = 100) {
   let count = 0;
   while (count < max) {
     const resp = await fetchComments(tweetId, cursor);
-    const comments = extractComments(resp)
-      .filter(c => c.id && String(c.id) !== String(tweetId) && !seenIds.has(c.id));
-    for (const c of comments) seenIds.add(c.id);
+    const comments = extractComments(resp).filter(c => {
+      if (c.id && String(c.id) === String(tweetId)) return false; // 排除原推本身
+      if (c.id && seenIds.has(c.id)) return false;               // 去重
+      if (c.id) seenIds.add(c.id);
+      return true;
+    });
     all.push(...comments);
     count += comments.length;
     // 获取下一批
@@ -2825,6 +2830,7 @@ function renderComments() {
   const list = $('commentList');
   const empty = $('commentEmpty');
   if (!list) return;
+  const cnt = $('commentCount'); if (cnt) cnt.textContent = state.comments.length;
   list.innerHTML = '';
   if (state.comments.length === 0) {
     if (empty) empty.style.display = 'block';

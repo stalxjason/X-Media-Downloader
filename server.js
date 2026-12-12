@@ -264,6 +264,10 @@ const server = http.createServer((req, res) => {
           } catch (e) { /* ignore */ }
         }
 
+        if (DUMP_DIR && op === 'TweetDetail' && meta.status === 200) {
+          try { fs.writeFileSync(path.join(DUMP_DIR, 'tweetdetail-' + Date.now() + '.json'), text); } catch (e) { /* ignore */ }
+        }
+
         log('XAPI', op, meta.status, ms + 'ms', 'cookie=' + (hasCookie ? 'yes' : 'no'), 'ct0=' + (hasCt0 ? 'yes' : 'no'), 'len=' + text.length);
         if (meta.status >= 400) log('XAPI', op, 'BODY', text.replace(/\s+/g, ' ').slice(0, 400));
         res.writeHead(meta.status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
