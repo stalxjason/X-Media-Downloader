@@ -7,7 +7,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="manifest" href="manifest.json">
-<title>X Media Downloader · 推特媒体下载器 v3.5.5</title>
+<title>X Media Downloader · 推特媒体下载器 v3.5.6</title>
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%232563eb' d='M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z'/%3E%3C/svg%3E">
 
 <!-- 页面初始主题检测（默认跟随系统偏好，避免闪烁） -->
@@ -777,7 +777,7 @@ kbd {
         </svg>
       </div>
       <span class="brand-title">X Media Downloader</span>
-      <span class="brand-version">v3.5.5</span>
+      <span class="brand-version">v3.5.6</span>
     </div>
     <div class="header-actions">
       <button id="cookieToggleBtn" class="btn-icon" title="点击展开/收起凭证配置" type="button">
@@ -984,7 +984,7 @@ kbd {
   </div>
 
   <footer class="footer">
-    <p>X Media Downloader · v3.5.5</p>
+    <p>X Media Downloader · v3.5.6</p>
   </footer>
 </div>
 
@@ -2428,6 +2428,15 @@ function downloadFile(filename, content, mime) {
   URL.revokeObjectURL(url);
 }
 
+// 把被本地反代改写的媒体路径还原成 X 原始域名
+function absMediaUrl(u) {
+  if (!u) return u;
+  const s = String(u);
+  if (s.startsWith('/m/')) return 'https://pbs.twimg.com/' + s.slice(3);
+  if (s.startsWith('/v/')) return 'https://video.twimg.com/' + s.slice(3);
+  return s;
+}
+
 // 导出成 Notion 可导入的 CSV
 function exportNotion() {
   if (!state.tweets.length) return toast('还没有抓取到推文', 'error');
@@ -2439,7 +2448,7 @@ function exportNotion() {
 // 导出成 Obsidian 笔记（YAML frontmatter + 按日期分组 + 媒体内嵌）
 function exportObsidian() {
   if (!state.tweets.length) return toast('还没有抓取到推文', 'error');
-  const media = [...filteredData.images, ...filteredData.videos, ...filteredData.gifs];
+  const media = [...state.images, ...state.videos, ...state.gifs].map(m => ({ ...m, url: absMediaUrl(m.url), preview: absMediaUrl(m.preview) }));
   const md = toObsidianMarkdown(state.tweets, media, state.username);
   downloadFile(`${state.username}_obsidian_${Date.now()}.md`, md, 'text/markdown;charset=utf-8');
   toast('已导出，丢进 Obsidian 库就能看', 'success');
@@ -2475,9 +2484,9 @@ function exportJson() {
       text: (t.legacy?.full_text || '').replace(/https:\/\/t\.co\/\w+/g, '').trim(),
       url: `https://x.com/i/status/${t.legacy?.id_str || t.rest_id}`,
     })),
-    images: filteredData.images,
-    videos: filteredData.videos,
-    gifs: filteredData.gifs,
+    images: state.images.map(m => ({ ...m, url: absMediaUrl(m.url), preview: absMediaUrl(m.preview) })),
+    videos: state.videos.map(m => ({ ...m, url: absMediaUrl(m.url), preview: absMediaUrl(m.preview) })),
+    gifs: state.gifs.map(m => ({ ...m, url: absMediaUrl(m.url), preview: absMediaUrl(m.preview) })),
   };
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
